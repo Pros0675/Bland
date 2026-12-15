@@ -1,0 +1,40 @@
+<!doctype html><html lang="sw"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>VPN Admin</title>
+<style>
+:root{--bg:#f3f6f4;--card:#fff;--ink:#14231c;--mut:#5b6b63;--acc:#0f7a55;--line:#d8e2dc}
+@media(prefers-color-scheme:dark){:root{--bg:#0c1511;--card:#13211a;--ink:#e6f1ea;--mut:#8aa097;--acc:#3ddc97;--line:#23382d}}
+body{margin:0;font:15px/1.5 system-ui,sans-serif;background:var(--bg);color:var(--ink)}
+main{max-width:760px;margin:0 auto;padding:16px}
+h1{font-size:20px}h2{font-size:16px;margin:0 0 10px}
+section{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:14px}
+input{width:100%;box-sizing:border-box;padding:9px;margin:4px 0;border:1px solid var(--line);border-radius:6px;background:transparent;color:var(--ink)}
+button{background:var(--acc);color:#fff;border:0;border-radius:6px;padding:9px 14px;font-weight:600;cursor:pointer}
+button.x{background:transparent;color:#d33;padding:2px 8px}
+.row{display:flex;justify-content:space-between;align-items:center;border-top:1px solid var(--line);padding:8px 0;gap:8px}
+.mut{color:var(--mut);font-size:13px}
+</style></head><body><main>
+<h1>VPN Admin</h1>
+<section id="login"><h2>Ingia</h2><input id="pw" type="password" placeholder="Password ya admin"><button onclick="login()">Ingia</button></section>
+<div id="panel" hidden>
+<section><h2>Servers</h2>
+<input id="s_name" placeholder="Jina (mf. Tanzania 1)"><input id="s_ns" placeholder="NS domain (mf. t.domainyako.com)">
+<input id="s_key" placeholder="Public key ya DNSTT"><input id="s_dns" placeholder="DNS resolver (mf. 8.8.8.8)">
+<input id="s_host" placeholder="SSH host (IP ya VPS)"><input id="s_port" placeholder="SSH port" value="22">
+<button onclick="addServer()">Ongeza server</button><div id="servers"></div></section>
+<section><h2>Watumiaji (akaunti za SSH)</h2>
+<input id="u_name" placeholder="Username"><input id="u_pass" placeholder="Password">
+<input id="u_exp" type="date"><button onclick="addUser()">Ongeza mtumiaji</button><div id="users"></div></section>
+</div>
+<script>
+let T='';const $=i=>document.getElementById(i);
+async function api(p,m='GET',b){const r=await fetch(p,{method:m,headers:{'Content-Type':'application/json',Authorization:'Bearer '+T},body:b?JSON.stringify(b):undefined});
+const j=await r.json();if(!r.ok){alert(j.error);throw 0}return j}
+async function login(){const j=await api('/admin/login','POST',{password:$('pw').value});T=j.token;$('login').hidden=true;$('panel').hidden=false;refresh()}
+async function refresh(){
+const s=await api('/admin/servers');$('servers').innerHTML=s.map(x=>`<div class="row"><div>${x.name}<div class="mut">${x.nsDomain} · ${x.sshHost}:${x.sshPort}</div></div><button class="x" onclick="del('servers','${x.id}')">Futa</button></div>`).join('');
+const u=await api('/admin/users');$('users').innerHTML=u.map(x=>`<div class="row"><div>${x.username}<div class="mut">Mwisho: ${x.expiresAt||'bila kikomo'} · ${x.active?'hai':'imezimwa'}</div></div><div><button class="x" onclick="toggle('${x.id}',${!x.active})">${x.active?'Zima':'Washa'}</button><button class="x" onclick="del('users','${x.id}')">Futa</button></div></div>`).join('')}
+async function addServer(){await api('/admin/servers','POST',{name:$('s_name').value,nsDomain:$('s_ns').value,pubKey:$('s_key').value,resolver:$('s_dns').value,sshHost:$('s_host').value,sshPort:+$('s_port').value||22});refresh()}
+async function addUser(){await api('/admin/users','POST',{username:$('u_name').value,password:$('u_pass').value,expiresAt:$('u_exp').value||null});refresh()}
+async function del(k,i){if(confirm('Una uhakika?')){await api(`/admin/${k}/${i}`,'DELETE');refresh()}}
+async function toggle(i,a){await api('/admin/users/'+i,'PATCH',{active:a});refresh()}
+</script></main></body></html>
